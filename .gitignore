@@ -1,0 +1,12 @@
+.memorypoint/
+.idea/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.ruff_cache/
+.mypy_cache/
+uv.lock
+src/memorypoint_embeddings/assets/

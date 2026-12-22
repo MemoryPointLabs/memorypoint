@@ -1,0 +1,65 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "memorypoint"
+version = "2026.12.7"
+description = "Local, versioned memory for AI coding agents. Reuse decisions across Codex CLI and Claude Code. Share the reasoning behind your code through Git. Free for noncommercial use under PolyForm Strict 1.0.0."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "LicenseRef-PolyForm-Strict-1.0.0"
+license-files = ["LICENSE"]
+authors = [{name = "Memory Point Labs"}]
+keywords = [
+  "ai-agents",
+  "codex",
+  "claude-code",
+  "context",
+  "knowledge",
+  "mcp",
+  "memory",
+  "rules",
+]
+dependencies = [
+  "filelock>=3.20,<4",
+  "mcp>=2.2,<3",
+  "pathspec>=1.1,<2",
+  "markdown-it-py>=4,<5",
+  "numpy>=2.2,<2.5",
+  "onnxruntime>=1.23,<2",
+  "python-calamine>=0.4,<1",
+  "pypdf>=6,<8",
+  "pydantic>=2.11,<3",
+  "memorypoint-embeddings==1.0.0",
+  "starlette>=1,<2",
+  "tokenizers>=0.22,<0.24",
+  "uvicorn>=0.35,<1",
+  "watchfiles>=1.1,<2",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+]
+
+[project.scripts]
+memorypoint = "memorypoint.api.cli.main:main"
+
+[project.urls]
+Repository = "https://github.com/MemoryPointLabs/memorypoint"
+Documentation = "https://github.com/MemoryPointLabs/memorypoint#quick-start"
+Changelog = "https://github.com/MemoryPointLabs/memorypoint/blob/main/CHANGELOG.md"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.package-data]
+"memorypoint.application.extraction" = ["instructions.md"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["memorypoint", "memorypoint.*"]

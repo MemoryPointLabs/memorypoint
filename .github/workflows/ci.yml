@@ -1,0 +1,138 @@
+name: CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      model: ${{ steps.version.outputs.model }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      - id: version
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import tomllib
+          from pathlib import Path
+          def project(path):
+              return tomllib.loads(Path(path).read_text())["project"]
+          app = project("pyproject.toml")
+          model = project("src/memorypoint_embeddings/pyproject.toml")
+          assert f"memorypoint-embeddings=={model['version']}" in app["dependencies"]
+          print("version=" + app["version"])
+          print("model=" + model["version"])
+          PY
+      - run: uv build --no-sources --out-dir dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: product
+          path: dist/*
+          if-no-files-found: error
+      - name: Bundle the pinned model for the first release
+        if: github.event_name != 'pull_request' && steps.version.outputs.version == '2026.12.7'
+        run: uv build --wheel src/memorypoint_embeddings --out-dir model
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && steps.version.outputs.version == '2026.12.7'
+        with:
+          name: model
+          path: model/*.whl
+          if-no-files-found: error
+
+  publish-model:
+    runs-on: ubuntu-latest
+    needs: package
+    if: >-
+      github.ref == 'refs/heads/main' && vars.PYPI_PUBLISH == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && needs.package.outputs.version == '2026.12.7') ||
+       (github.event_name == 'push' && needs.package.outputs.version != '2026.12.7' &&
+        startsWith(github.event.head_commit.message, 'Release Memory Point ')))
+    environment: pypi-embeddings
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        if: needs.package.outputs.version == '2026.12.7'
+        with:
+          name: model
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        if: needs.package.outputs.version == '2026.12.7'
+      - name: Wait for the required PyPI model
+        env:
+          VERSION: ${{ needs.package.outputs.model }}
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, time
+          from pathlib import Path
+          from urllib.error import HTTPError
+          from urllib.request import urlopen
+          version = os.environ["VERSION"]
+          name = f"memorypoint_embeddings-{version}-py3-none-any.whl"
+          local = Path("dist") / name
+          for retry in range(30):
+              try:
+                  with urlopen(f"https://pypi.org/pypi/memorypoint-embeddings/{version}/json", timeout=15) as response:
+                      release = json.load(response)
+              except HTTPError as error:
+                  if error.code != 404:
+                      raise
+              else:
+                  files = {f["filename"]: f["digests"]["sha256"] for f in release["urls"] if not f["yanked"]}
+                  if name in files:
+                      if local.exists() and hashlib.sha256(local.read_bytes()).hexdigest() != files[name]:
+                          raise SystemExit("The published model differs from the build")
+                      break
+              time.sleep(5)
+          else:
+              raise SystemExit("The model wheel is unavailable on PyPI")
+          PY
+
+  publish-pypi:
+    runs-on: ubuntu-latest
+    needs: publish-model
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: product
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  release:
+    runs-on: ubuntu-latest
+    needs: [package, publish-pypi]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: product
+          path: dist
+      - name: Attach the published distributions and checksums to the source commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          cd dist
+          sha256sum *.whl *.tar.gz > SHA256SUMS
+          gh release create "v$VERSION" ./*.whl ./*.tar.gz SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Memory Point $VERSION" \
+            --notes "Install with \`uv tool install memorypoint==$VERSION\`. See the [release notes](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/CHANGELOG.md)."

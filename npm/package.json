@@ -1,0 +1,38 @@
+{
+  "name": "memorypoint",
+  "version": "2026.12.7",
+  "description": "Installation information for Memory Point, a long-term memory system for Codex CLI and Claude Code.",
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "Memory Point Labs",
+  "homepage": "https://github.com/MemoryPointLabs/memorypoint#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MemoryPointLabs/memorypoint.git",
+    "directory": "npm"
+  },
+  "bugs": {
+    "url": "https://github.com/MemoryPointLabs/memorypoint/issues"
+  },
+  "keywords": [
+    "ai-agents",
+    "codex",
+    "claude-code",
+    "context",
+    "governance",
+    "knowledge",
+    "mcp",
+    "rules-as-code"
+  ],
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
