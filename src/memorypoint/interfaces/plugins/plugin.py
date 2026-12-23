@@ -14,9 +14,8 @@ from memorypoint import __version__
 NAME = "memorypoint"
 MARKETPLACE = "memorypoint-local"
 DESCRIPTION = (
-    "User-confirmed project knowledge for AI agents: rules, decisions, facts, "
-    "procedures and profiles of resources, servers, services, environments "
-    "and database connections."
+    "Long-term memory. Build and manage your knowledge to give AI agents "
+    "the right context for each task."
 )
 PLUGIN = f"plugins/{NAME}"
 AUTHOR = {"name": "Memory Point Labs"}

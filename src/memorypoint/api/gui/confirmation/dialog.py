@@ -80,6 +80,7 @@ class Editor:
         self.ui = Layout(root)
         scale_spacing(self.ui.panel)
         scale_spacing(self.ui.header)
+        icons.brand(self.ui.brand)
         self.ui.close.configure(text="×", command=root.destroy)
         self.ui.theme.configure(text="◐", command=self.toggle_theme)
         root.bind("<Alt-t>", self.toggle_theme)

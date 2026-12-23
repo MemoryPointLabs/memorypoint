@@ -1,9 +1,10 @@
-# Memory Point
+# <img src="https://memorypoint.dev/favicon.svg" width="32" height="32" alt=""> Memory Point
 
-**Long-term memory for AI coding agents.** Save a project rule in Codex
-and use it in your next Claude Code session. When a rule changes, Memory
-Point keeps the previous version and the reason for the change in local
-files you control.
+Long-term memory. Build and manage your knowledge to give AI agents the right context for each task.
+
+Keep personal insights, project knowledge and team decisions in local files
+you control. Choose where each entry applies, review changes and share
+what matters with Codex CLI, Claude Code and other MCP clients.
 
 ```sh
 uv tool install memorypoint

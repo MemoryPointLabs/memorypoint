@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.9 · 2026-12-23
+
+- Add the Memory Point icon to the editor and confirmation windows, keep navigation visible on narrow screens and update the product description across packages and MCP.
+
 ## 2026.12.8 · 2026-12-23
 
 - Save statements up to 2,000 characters long. **Upgrade all readers of a shared
