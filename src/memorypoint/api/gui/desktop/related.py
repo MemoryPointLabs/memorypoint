@@ -176,11 +176,19 @@ class Related(ttk.Frame):
         )
         pane = ttk.Frame(top, padding=pixels(18))
         pane.pack(fill="both", expand=True)
+        header = ttk.Frame(pane)
+        header.pack(fill="x", pady=(0, pixels(12)))
+        brand = ttk.Label(header, text="Memory Point", style="Brand.TLabel")
+        icons.brand(brand)
+        brand.pack(side="left")
+        ttk.Separator(header, orient="vertical").pack(
+            side="left", fill="y", padx=pixels(12), pady=pixels(3)
+        )
         ttk.Label(
-            pane,
+            header,
             text=ui("Edit " + entry.kind, CATALOG[entry.kind].edit),
-            style="Brand.TLabel",
-        ).pack(anchor="w", pady=(0, pixels(12)))
+            style="Operation.TLabel",
+        ).pack(side="left")
         actions = ttk.Frame(pane)
         actions.pack(side="bottom", fill="x", pady=(pixels(10), 0))
         area = ScrollArea(pane)

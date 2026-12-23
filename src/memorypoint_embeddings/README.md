@@ -1,4 +1,4 @@
-# Memory Point multilingual embeddings
+# <img src="https://memorypoint.dev/favicon.svg" width="32" height="32" alt=""> Memory Point multilingual embeddings
 
 Memory Point installs this dependency automatically for local archive search.
 The wheel includes a CPU ONNX model, the matching tokenizer and an encoder

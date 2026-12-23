@@ -9,7 +9,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from memorypoint import application
-from memorypoint.api.gui.theme import style
+from memorypoint.api.gui.theme import icons, style
 from memorypoint.api.gui.theme.geometry import WindowGeometry, pixels
 from memorypoint.api.gui.theme.style import ui
 from memorypoint.api.gui.widgets.scroll import ScrollArea
@@ -162,12 +162,16 @@ class Desktop:
         bar = ttk.Frame(self.workspace)
         bar.pack(fill="x", pady=(0, pixels(12)))
         brand = ttk.Label(bar, text="Memory Point", style="Brand.TLabel")
-        brand.grid(row=0, column=0, padx=(0, pixels(12)))
+        icons.brand(brand)
+        brand.grid(row=0, column=0, sticky="w", padx=(0, pixels(12)))
         divider = ttk.Separator(bar, orient="vertical")
         divider.grid(row=0, column=1, sticky="ns", pady=pixels(3))
-        bar.columnconfigure(3, weight=1)
+        bar.columnconfigure(2, weight=1)
+        navigation = ttk.Frame(bar)
+        navigation.grid(row=0, column=2, sticky="ew")
+        navigation.columnconfigure(1, weight=1)
         project = ttk.Menubutton(
-            bar, text=self.catalog.project + "  ▾", width=0, direction="below"
+            navigation, text=self.catalog.project + "  ▾", width=0, direction="below"
         )
         menu = tk.Menu(project, tearoff=False)
         menu.add_command(label=str(self.catalog.root), state="disabled")
@@ -177,25 +181,25 @@ class Desktop:
         menu.add_command(label=ui("Refresh", "Обновить"), command=self.refresh)
         project.config(menu=menu)
         self.project = project
-        project.grid(row=0, column=3, sticky="e")
-        self.operation = ttk.Label(bar, style="Operation.TLabel")
-        self.meta = ttk.Label(bar, style="Note.TLabel")
-        self.previous = ttk.Button(bar, style="Link.TButton", command=self.back)
+        project.grid(row=0, column=1, sticky="e")
+        self.operation = ttk.Label(navigation, style="Operation.TLabel")
+        self.meta = ttk.Label(navigation, style="Note.TLabel")
+        self.previous = ttk.Button(navigation, style="Link.TButton", command=self.back)
         self.library_tab = ttk.Button(
-            bar, text=ui("Knowledge", "Знания"), command=self.knowledge
+            navigation, text=ui("Knowledge", "Знания"), command=self.knowledge
         )
         self.context_tab = ttk.Button(
-            bar, text=ui("Context", "Контекст"), command=self.preview
+            navigation, text=ui("Context", "Контекст"), command=self.preview
         )
-        self.library_tab.grid(row=0, column=2, padx=pixels(8))
-        self.context_tab.grid(row=0, column=4, padx=pixels(8))
+        self.library_tab.grid(row=0, column=0, padx=pixels(8))
+        self.context_tab.grid(row=0, column=2, padx=pixels(8))
         self.count = ttk.Label(bar, style="Note.TLabel")
-        self.count.grid(row=0, column=5, padx=pixels(10))
+        self.count.grid(row=0, column=3, padx=pixels(10))
         ttk.Button(bar, text="◐", command=self.theme, style="Icon.TButton").grid(
-            row=0, column=6
+            row=0, column=4
         )
         ttk.Button(bar, text="×", command=self.close, style="Icon.TButton").grid(
-            row=0, column=7
+            row=0, column=5
         )
 
         def resize(event: tk.Event[tk.Misc]) -> None:
@@ -208,12 +212,12 @@ class Desktop:
                 self.count.grid_remove()
             else:
                 self.count.grid()
-            if event.width < pixels(635):
-                brand.grid_remove()
+            if event.width < pixels(670):
                 divider.grid_remove()
+                navigation.grid(row=1, column=0, columnspan=6, pady=(pixels(6), 0))
             else:
-                brand.grid()
                 divider.grid()
+                navigation.grid(row=0, column=2, columnspan=1, pady=0)
 
         bar.bind("<Configure>", resize)
         ttk.Separator(self.workspace).pack(fill="x")
@@ -226,18 +230,18 @@ class Desktop:
             self.library_tab.grid()
             self.context_tab.grid()
             self.project.grid()
-            if self.workspace.winfo_width() >= pixels(760):
+            if self.count.master.winfo_width() >= pixels(760):
                 self.count.grid()
             return
         for item in (self.library_tab, self.context_tab, self.project, self.count):
             item.grid_remove()
         self.operation.configure(text=title)
-        self.operation.grid(row=0, column=2, sticky="w", padx=pixels(12))
+        self.operation.grid(row=0, column=0, sticky="w", padx=pixels(12))
         self.meta.configure(text=details)
-        self.meta.grid(row=0, column=3, sticky="e")
+        self.meta.grid(row=0, column=1, sticky="e")
         if back:
             self.previous.configure(text="←  " + back)
-            self.previous.grid(row=0, column=4, padx=pixels(10))
+            self.previous.grid(row=0, column=2, padx=pixels(10))
 
     def theme(self) -> None:
         palette = style.LIGHT if style.colors is style.DARK else style.DARK

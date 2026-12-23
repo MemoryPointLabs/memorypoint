@@ -1,8 +1,10 @@
-# Memory Point
+# <img src="https://memorypoint.dev/favicon.svg" width="32" height="32" alt=""> Memory Point
+
+Long-term memory. Build and manage your knowledge to give AI agents the right context for each task.
 
 Source available under [PolyForm Strict 1.0.0](https://polyformproject.org/licenses/strict/1.0.0). Free for noncommercial use.
 
-Install Memory Point from PyPI to use confirmed project rules and decisions in Codex CLI and Claude Code. [Python package](https://pypi.org/project/memorypoint/)
+Install [Memory Point from PyPI](https://pypi.org/project/memorypoint/) to use it with Codex CLI and Claude Code.
 
 ```sh
 uv tool install memorypoint

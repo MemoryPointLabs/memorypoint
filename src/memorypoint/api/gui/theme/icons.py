@@ -1,8 +1,10 @@
-"""Small outline icons in the same coordinates on both themes."""
+"""The Memory Point mark and outline icons for both themes."""
 
 from __future__ import annotations
 
 import tkinter as tk
+from functools import cache
+from pathlib import Path
 from tkinter import ttk
 from typing import Literal
 
@@ -28,6 +30,21 @@ Symbol = Literal[
     "fact",
     "note",
 ]
+
+
+@cache
+def _logo(size: int, gap: int = 0) -> tk.PhotoImage:
+    """Keep the packaged image alive for the lifetime of the Tk process."""
+    path = Path(__file__).with_name("icons") / f"memory-point-{size}.png"
+    return tk.PhotoImage(file=str(path), width=size + gap)
+
+
+def brand(label: ttk.Label) -> None:
+    """Keep the name as text and leave a transparent gap after the mark."""
+    target = pixels(24)
+    size = min((20, 24, 32, 40, 48, 64, 96), key=lambda n: abs(n - target))
+    label.configure(image=_logo(size, pixels(8)), compound="left")
+    label.winfo_toplevel().iconphoto(True, _logo(64))
 
 
 def draw(

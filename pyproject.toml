@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "memorypoint"
-version = "2026.12.8"
-description = "Local, versioned memory for AI coding agents. Reuse decisions across Codex CLI and Claude Code. Share the reasoning behind your code through Git. Free for noncommercial use under PolyForm Strict 1.0.0."
+version = "2026.12.9"
+description = "Long-term memory. Build and manage your knowledge to give AI agents the right context for each task."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "LicenseRef-PolyForm-Strict-1.0.0"
@@ -58,6 +58,7 @@ Changelog = "https://github.com/MemoryPointLabs/memorypoint/blob/main/CHANGELOG.
 package-dir = {"" = "src"}
 
 [tool.setuptools.package-data]
+"memorypoint.api.gui.theme" = ["icons/memory-point-*.png"]
 "memorypoint.application.extraction" = ["instructions.md"]
 
 [tool.setuptools.packages.find]
