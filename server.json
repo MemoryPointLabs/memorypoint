@@ -15,12 +15,12 @@
     "source": "github"
   },
   "websiteUrl": "https://github.com/MemoryPointLabs/memorypoint#quick-start",
-  "version": "2026.12.9",
+  "version": "2026.12.10",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "memorypoint",
-      "version": "2026.12.9",
+      "version": "2026.12.10",
       "runtimeHint": "uvx",
       "transport": { "type": "stdio" },
       "packageArguments": [

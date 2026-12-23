@@ -9,7 +9,7 @@ from collections.abc import Callable
 from difflib import SequenceMatcher
 from functools import partial
 from math import ceil
-from tkinter import font, ttk
+from tkinter import ttk
 from typing import Literal
 
 from memorypoint.api.gui.theme import style
@@ -87,7 +87,7 @@ def text_editor(
     else:
         scroll_on_overflow(parent, editor)
 
-    line_height = font.nametofont(style.fonts[role]).metrics("linespace")
+    line_height = style.line_height(editor, role)
 
     def fit_lines(event: tk.Event[tk.Misc]) -> None:
         if not editor.winfo_ismapped() or editor.winfo_width() <= 1:
