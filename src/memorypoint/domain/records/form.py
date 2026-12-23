@@ -61,6 +61,7 @@ def object_errors(
 ) -> list[str]:
     names = [field.name for field in fields]
     errors = []
+    unknown = []
     for key in value:
         if key in names:
             continue
@@ -71,9 +72,12 @@ def object_errors(
             continue
         close = difflib.get_close_matches(key, names, n=1)
         hint = f" or use {close[0]}" if close else ""
-        errors.append(
+        unknown.append(
             f"{prefix}{key}: unknown field for {owner}. Fix: remove it{hint}."
         )
+    if unknown:
+        unknown[-1] += f" Allowed fields for {owner}: {', '.join(names)}."
+        errors.extend(unknown)
     for field in fields:
         errors += _value_errors(field, value.get(field.name), prefix + field.name)
     return errors
@@ -88,19 +92,28 @@ def _value_errors(field: Field, value: object, name: str) -> list[str]:
     return _CHECKS[field.type](field, value, name)
 
 
-def _text(field: Field, value: object, name: str) -> list[str]:
+def text_errors(field: Field, value: object, name: str) -> list[str]:
+    """Validate one string, including a single item of a text list."""
     if not isinstance(value, str):
         return [_type_error(field, name, "a string")]
-    if len(value) > field.limit:
-        return [
-            f"{name}: {len(value)} chars, limit {field.limit}. "
-            f"Fix: shorten by at least {len(value) - field.limit} chars."
-        ]
-    return []
+    if len(value) <= field.limit:
+        return []
+    problem = f"{name}: {len(value)} chars, limit {field.limit}."
+    if field.type == "paths" or field.name in ("related", "question_id"):
+        return [f"{problem} Fix: use a valid reference within the limit."]
+    target = field.limit * 9 // 10
+    hint = f"Rewrite concisely. Aim for {target} chars or fewer."
+    if field.name == "statement":
+        hint += (
+            " Preserve essential facts, conditions and exceptions."
+            " Move only background to additions. Split independent knowledge"
+            " if still too long. Avoid trimming a few characters at a time."
+        )
+    return [f"{problem} Fix: {hint}"]
 
 
 def _line(field: Field, value: object, name: str) -> list[str]:
-    errors = _text(field, value, name)
+    errors = text_errors(field, value, name)
     if isinstance(value, str) and "\n" in value:
         errors.append(f"{name}: must be one line. Fix: remove the line breaks.")
     return errors
@@ -135,7 +148,7 @@ def _enum(field: Field, value: object, name: str) -> list[str]:
 
 
 def _texts(field: Field, value: object, name: str) -> list[str]:
-    return _string_list(field, value, name, _text)
+    return _string_list(field, value, name, text_errors)
 
 
 def _paths(field: Field, value: object, name: str) -> list[str]:
@@ -143,7 +156,7 @@ def _paths(field: Field, value: object, name: str) -> list[str]:
 
 
 def _scope_path(field: Field, value: str, name: str) -> list[str]:
-    errors = _text(field, value, name)
+    errors = text_errors(field, value, name)
     if _outside_project(value):
         errors.append(
             f'{name}: path "{value}" is outside the project. '
@@ -230,7 +243,7 @@ def _json_object(field: Field, value: object, name: str) -> list[str]:
 
 
 _CHECKS: dict[str, Callable[[Field, object, str], list[str]]] = {
-    "text": _text,
+    "text": text_errors,
     "line": _line,
     "boundary": _boundary,
     "timestamp": _timestamp,

@@ -34,7 +34,7 @@ followed by a newline if the request meets the threshold.
 |---|---|
 | `request_id`, `source`, `operation`, `client` | Generated ID, cli / mcp / hook / editor, application operation or unknown, known client label, other or null |
 | `started_at`, `finished_at` | UTC timestamps |
-| `duration_ms`, `confirmation_ms`, `processing_ms` | Monotonic elapsed time, total time inside direct confirmation callbacks, elapsed time outside those callbacks. Processing includes any wait for the MCP call lock. |
+| `duration_ms`, `confirmation_ms`, `processing_ms` | Monotonic elapsed time, total time in direct confirmation including desktop lookup, elapsed time outside confirmation. Processing includes any wait for the MCP call lock. |
 | `params` | Counts and flags such as path count, requested fields, explicit store selection and presence of a query |
 | `context` | Resolved observations such as active store count, loaded records, scoped versions and write counts |
 | `events`, `level` | Ordered level/message pairs passing the filter and the highest request severity |
@@ -48,11 +48,22 @@ contribute to `confirmation_ms` and the form determines the final outcome.
 
 ## Desktop confirmation
 
+On Linux, `context.gui_discovery_ms` measures the desktop lookup when the
+server started without `DISPLAY`. It contributes to `confirmation_ms` and
+precedes the editor startup timer. Display names, paths and command output
+stay out of the log.
+
 For MCP desktop requests, `context.gui_cards` counts the proposed cards.
 `context.gui_startup_ms` measures the exchange from sending the proposal
 until the window appears, the desktop reports unavailability or startup fails.
 It is part of `confirmation_ms`. DEBUG shows Tk initialization, editor
 construction, layout and the first display in the same request.
+
+At WARNING level, `context.gui_input_errors` counts attempts blocked by the
+form before submission, such as a missing project name. The separate
+`context.gui_revision_errors` count covers edits rejected by the host.
+Both counts can appear on a successful request after the user corrects the
+draft. Neither the field values nor the validation messages are logged.
 
 The child reports progress over its private pipe so the parent can diagnose
 a timeout even after killing the editor. After 64 layout changes to the

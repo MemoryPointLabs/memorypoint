@@ -260,3 +260,5 @@ project records.
 ---
 
 ### AI agents are replaceable. Your knowledge isn't.
+
+<!-- mcp-name: io.github.MemoryPointLabs/memorypoint -->

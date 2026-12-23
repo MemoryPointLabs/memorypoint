@@ -11,6 +11,7 @@ from memorypoint.application.request.context import RequestContext
 from memorypoint.domain.records.models import Record
 from memorypoint.domain.workspace.models import Store
 from memorypoint.domain.workspace.preferences import ConfirmationMode
+from memorypoint.interfaces.desktop import discover_display
 from memorypoint.interfaces.logging import LogCollector
 from memorypoint.interfaces.storage.filesystem import directory_lock
 from memorypoint.interfaces.storage.records import read_records, recover_records
@@ -102,11 +103,14 @@ def confirm(
             ask = ctx.channels.get(channel)
             if ask is None:
                 continue
+            prompt = request
             if channel == ConfirmationMode.GUI:
-                request = replace(
-                    request, scale=ctx.workspace.confirmation_window_scale
+                prompt = replace(
+                    request,
+                    scale=ctx.workspace.confirmation_window_scale,
+                    x11_display=discover_display(log) if ctx.source == "mcp" else None,
                 )
-            reply = ask(request)
+            reply = ask(prompt)
             if reply is None:
                 continue
             answer = reply

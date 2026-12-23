@@ -40,10 +40,13 @@ STARTUP_STAGES: dict[str, LiteralString] = {
 
 def ask_gui(call: RequestPipeline, request: ConfirmationRequest) -> Answer | None:
     """Return None only when the desktop was unavailable before presentation."""
-    if sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
+    env = None
+    if display := request.x11_display:
+        env = {**os.environ, "DISPLAY": display.name, "XAUTHORITY": display.authority}
+    elif sys.platform.startswith("linux") and not os.environ.get("DISPLAY"):
         call.log.info("Desktop unavailable without DISPLAY")
         return None
-    answer = anyio.from_thread.run(_dialog, call, window_for(request))
+    answer = anyio.from_thread.run(_dialog, call, window_for(request), env)
     anyio.from_thread.check_cancelled()
     return answer
 
@@ -73,7 +76,9 @@ async def _message(
     return reply
 
 
-async def _dialog(call: RequestPipeline, window: Window) -> Answer | None:
+async def _dialog(
+    call: RequestPipeline, window: Window, env: dict[str, str] | None
+) -> Answer | None:
     # Isolate Python imports from the opened project. Card contents travel only
     # over these pipes, never as command arguments or diagnostic output.
     call.log.bind(gui_cards=len(window.cards))
@@ -81,6 +86,7 @@ async def _dialog(call: RequestPipeline, window: Window) -> Answer | None:
     async with await anyio.open_process(
         [sys.executable, "-I", "-m", "memorypoint.api.gui.confirmation"],
         cwd=Path(sys.executable).parent,
+        env=env,
         stderr=DEVNULL,
     ) as child:
         try:
@@ -152,9 +158,18 @@ async def _exchange(
     if not await _start(call, child, messages, (json.dumps(prompt) + "\n").encode()):
         return None
 
-    reply = await _message(call, messages)
     valid = True
-    while isinstance(reply, dict) and window.revise:
+    while True:
+        reply = await _message(call, messages)
+        if not window.revise:
+            break
+        if reply == "invalid_input":
+            valid = False
+            call.log.count(gui_input_errors=1)
+            call.log.warning("Desktop form contains invalid input")
+            continue
+        if not isinstance(reply, dict):
+            break
         store, edits = reply.get("store"), reply.get("edits")
         if not isinstance(store, str) or not isinstance(edits, list):
             return Answer("invalid", "expected destination and edits")
@@ -164,6 +179,8 @@ async def _exchange(
         try:
             preview = await anyio.to_thread.run_sync(window.revise, store, changes)
         except CommandError as exc:
+            call.log.count(gui_revision_errors=1)
+            call.log.warning("Desktop revision rejected during validation")
             valid = False
             response: dict[str, object] = {
                 "error": change_text(exc.issue)
@@ -176,7 +193,6 @@ async def _exchange(
             valid = True
             response = {"summary": preview}
         await child.stdin.send((json.dumps(response) + "\n").encode())
-        reply = await _message(call, messages)
 
     if reply in ("approve", "timeout") and not valid:
         return Answer("invalid", "corrections were not validated")

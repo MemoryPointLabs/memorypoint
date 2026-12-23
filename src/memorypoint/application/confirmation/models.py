@@ -19,6 +19,7 @@ from memorypoint.domain.workspace.preferences import (
 from memorypoint.domain.workspace.preferences import (
     ConfirmationMode as ConfirmationMode,
 )
+from memorypoint.interfaces.desktop import X11Display
 
 Corrections = tuple[dict[str, JSONValue], ...]
 
@@ -58,6 +59,7 @@ class ConfirmationRequest:
     evidence: str = ""
     scale: int = DEFAULT_WINDOW_SCALE
     revise: Callable[[str, Corrections], "ConfirmationRequest"] | None = None
+    x11_display: X11Display | None = None
 
     @property
     def choices(self) -> tuple[str, ...]:

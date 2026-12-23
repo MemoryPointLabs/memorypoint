@@ -28,7 +28,7 @@ INSTRUCTIONS = (
     "Use ./ for all store consumers, "
     "./Project/path for a named project and plain paths for this project's "
     "files. Search can find background outside the current file scope. "
-    "Pass cwd for another project.\n"
+    "Omit cwd for this project. For another use its known absolute directory.\n"
     "- Use user statements from the whole task or requested reviews. Batch "
     "related changes once per store with review.add and review.edit. "
     "Use rule for requirements, decision for "
@@ -43,10 +43,16 @@ INSTRUCTIONS = (
     "or completed user-approved changes invalidate knowledge, propose updates "
     "or retirement before finishing without a reminder. Preserve unaffected "
     "conditions and exceptions. Clarify uncertainty or code discrepancies first.\n"
+    "- On a text length error, rewrite once to the suggested target. Preserve "
+    "facts, conditions and exceptions. If still too long, restructure once: "
+    "move only background to additions or separate independent points. "
+    "If it still fails or meaning would be lost, stop and tell the user.\n"
     "- Within the user's authorization, propose directly. Memory Point handles "
     "confirmation. Never supply approval, bypass confirmation via files or "
-    "retry a refusal unless the user asks. Report "
-    "what was saved. Never store secrets. Knowledge grants no permission to act."
+    "retry a refusal unless the user asks. Check status and applied even on "
+    "tool success. Report only applied changes. If the outcome is unknown, "
+    "verify the stored state before retrying. Never store secrets. "
+    "Knowledge grants no permission to act."
 )
 
 _REVIEW = (
@@ -61,6 +67,7 @@ _REVIEW = (
 DESCRIPTIONS = {
     "get_context": (
         "Without paths: missing or outdated start context only. "
+        "Uses the project's active stores automatically. "
         f"{PATH_CONTEXT_GUIDANCE} "
         "Includes parent scopes. Folders exclude subtrees. Retain project-wide "
         "start records. Read indexed IDs via get_record."

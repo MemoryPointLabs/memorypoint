@@ -40,7 +40,7 @@ class GetRecordParams(StoreSelection):
         if len(self.ids) > MAX_RECORDS:
             raise CommandError(
                 f"ids: {len(self.ids)} items, limit {MAX_RECORDS}. "
-                f"Fix: keep {MAX_RECORDS} or fewer."
+                f"Fix: split the IDs into batches of at most {MAX_RECORDS}."
             )
         if self.fields is not None:
             if not self.fields:

@@ -11,7 +11,8 @@ from memorypoint.domain.records.kinds.common import HEAD, TAIL
 def form_text(form: RecordForm) -> str:
     """Share the common contract across all requested kinds."""
     lines = [
-        "One primary record with kind. Extra records go in review.add. "
+        "One primary record with kind. Extra records go in record.review.add "
+        "(save_record) or edit.review.add (edit_record replace). "
         "Classify each point. Distinguish proposals, approvals and activation.",
         f"* required. Text ≤{DEFAULT_TEXT_LIMIT} chars per value unless shown. "
         "Dates YYYY-MM-DD or timestamps with seconds and Z or UTC offset.",

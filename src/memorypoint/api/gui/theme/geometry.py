@@ -85,7 +85,7 @@ class WindowGeometry:
         self.root.geometry(f"{self.width}x{self.height}+{x}+{y}")
 
     def fit(self, required: int) -> None:
-        if not self.automatic or not self.root.winfo_ismapped():
+        if not self.automatic:
             return
         height = max(self.minimum_height, min(required, self.maximum_height))
         if height != self.height:

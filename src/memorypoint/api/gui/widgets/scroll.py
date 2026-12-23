@@ -56,7 +56,5 @@ class ScrollArea(ttk.Frame):
     def scroll(self, event: tk.Event[tk.Misc]) -> None:
         if isinstance(event.widget, tk.Text) and event.widget.yview() != (0.0, 1.0):
             return
-        if isinstance(event.widget, ttk.Combobox):
-            return
         upwards = event.num == 4 or event.delta > 0
         self.canvas.yview_scroll(-1 if upwards else 1, "units")

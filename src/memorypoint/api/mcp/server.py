@@ -13,11 +13,14 @@ from mcp.server.lowlevel import Server
 from mcp.server.session import ServerSession
 
 from memorypoint import __version__
+from memorypoint.api.rendering.changes import change_text
 from memorypoint.api.rendering.confirmation import rejection_text
 from memorypoint.application.confirmation.models import RejectedConfirmation
+from memorypoint.application.records.results import DraftResult, MetadataResult
 from memorypoint.application.request.context import RequestContext
 from memorypoint.application.request.pipeline import EXPECTED_ERRORS, RequestPipeline
 
+from .rendering.changes import failure_receipt, metadata_text, write_receipt
 from .schemas import ANNOTATIONS, SCHEMAS
 from .texts import DESCRIPTIONS, INSTRUCTIONS
 from .tools import call_tool
@@ -75,17 +78,22 @@ class Adapter:
                     body = await anyio.to_thread.run_sync(
                         call_tool, self.start, self.home, call, ctx, params
                     )
-                return _result(body, False)
-        except RejectedConfirmation as error:
-            return _result(rejection_text(error), True)
-        except EXPECTED_ERRORS as error:
-            return _result(str(error), True)
+                return _result(body)
         except Exception as error:
-            internal = (
-                f"Internal error: {type(error).__name__}: {error}. "
-                "This is a Memory Point bug; tell the user.\n"
+            if isinstance(error, RejectedConfirmation):
+                message = rejection_text(error)
+            elif isinstance(error, EXPECTED_ERRORS):
+                message = str(error)
+            else:
+                message = (
+                    f"Internal error: {type(error).__name__}: {error}. "
+                    "This is a Memory Point bug; tell the user.\n"
+                )
+            return types.CallToolResult(
+                content=[types.TextContent(text=message)],
+                structured_content=failure_receipt(params.name, error),
+                is_error=True,
             )
-            return _result(internal, True)
 
 
 def create_server(
@@ -104,13 +112,25 @@ def create_server(
     )
 
 
-def _result(body: str | dict[str, object], error: bool) -> types.CallToolResult:
+def _result(
+    body: str | dict[str, object] | DraftResult | MetadataResult,
+) -> types.CallToolResult:
     if isinstance(body, str):
         return types.CallToolResult(
-            content=[types.TextContent(text=body)], is_error=error
+            content=[types.TextContent(text=body)], is_error=False
         )
+    if isinstance(body, dict):
+        text = json.dumps(body, ensure_ascii=False)
+        structured = body
+    else:
+        text = (
+            metadata_text(body)
+            if isinstance(body, MetadataResult)
+            else change_text(body)
+        )
+        structured = write_receipt(body)
     return types.CallToolResult(
-        content=[types.TextContent(text=json.dumps(body, ensure_ascii=False))],
-        structured_content=body,
-        is_error=error,
+        content=[types.TextContent(text=text)],
+        structured_content=structured,
+        is_error=False,
     )

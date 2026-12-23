@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026.12.8 · 2026-12-23
+
+- Save statements up to 2,000 characters long. **Upgrade all readers of a shared
+  store before saving statements over 1,000 characters.** Older versions can
+  reject further writes. Existing records need no conversion.
+- Check the status and `applied` flag in MCP write results. Use `.` or `./`
+  to refer to the project where the connection started.
+- Review the destination of a change before editing. Batch cards start collapsed
+  and open when a field needs correction. Scrolling preserves the selected store.
+- Open confirmation windows from background Linux clients when Memory Point
+  can identify the user's active desktop.
+- Add [server.json](server.json) for clients that launch the local MCP server
+  from PyPI over stdio.
+
 ## 2026.12.7 · 2026-12-22
 
 This is the first public release of Memory Point.

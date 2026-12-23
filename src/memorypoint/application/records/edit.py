@@ -13,8 +13,9 @@ from memorypoint.domain.knowledge.related import (
     linked_fingerprint,
     related_snapshot,
 )
+from memorypoint.domain.records.form import text_errors
 from memorypoint.domain.records.json import JSONValue, same_json
-from memorypoint.domain.records.kinds.common import TAIL
+from memorypoint.domain.records.kinds.common import AREAS
 from memorypoint.domain.records.models import Record
 from memorypoint.domain.records.transitions import Transition, state_problem
 from memorypoint.interfaces.clock import now
@@ -158,11 +159,8 @@ def _plan(
             raise CommandError(
                 "rename_area: area and new_area must be non-empty strings.\n"
             )
-        limit = next(field.limit for field in TAIL if field.name == "areas")
-        if len(new) > limit:
-            raise CommandError(
-                f"rename_area: new_area has {len(new)} chars, limit {limit}."
-            )
+        if errors := text_errors(AREAS, new, "rename_area.new_area"):
+            raise CommandError(errors_text(errors))
         if errors := secrets_in({"new_area": new}):
             raise CommandError(errors_text(errors))
         targets = [

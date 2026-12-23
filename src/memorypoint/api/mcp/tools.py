@@ -8,7 +8,6 @@ import mcp_types as types
 
 from memorypoint import application
 from memorypoint.api.gui.confirmation.channel import ask_gui
-from memorypoint.api.rendering.changes import change_text
 from memorypoint.api.rendering.confirmation import window_for
 from memorypoint.api.rendering.context import context_text
 from memorypoint.api.rendering.record import records_text
@@ -27,14 +26,13 @@ from memorypoint.application.records.models import (
     GetRecordParams,
     SaveRecordParams,
 )
-from memorypoint.application.records.results import MetadataResult
+from memorypoint.application.records.results import DraftResult, MetadataResult
 from memorypoint.application.request import CommandError
 from memorypoint.application.request.pipeline import RequestPipeline
 from memorypoint.application.search.models import SearchRecordsParams
 
 from .arguments import Arguments
 from .elicitation import Context, elicit
-from .rendering.changes import metadata_text
 from .rendering.form import form_text
 from .rendering.search import search_text
 from .schemas import SCHEMAS
@@ -46,7 +44,7 @@ def call_tool(
     call: RequestPipeline,
     request: Context,
     params: types.CallToolRequestParams,
-) -> str | dict[str, object]:
+) -> str | dict[str, object] | DraftResult | MetadataResult:
     raw = params.arguments or {}
     call.log.parameters(argument_count=len(raw))
     name = params.name
@@ -54,7 +52,8 @@ def call_tool(
         raise CommandError(f"Unknown tool: {name}.\n")
     call.log.operation = name
     args = Arguments(name, raw)
-    cwd = Path(args.text("cwd", str(start)))
+    directory = args.text("cwd", ".")
+    cwd = start if directory in (".", "./") else Path(directory)
     if name == "get_context":
         delivery = call.run(
             application.get_context,
@@ -122,21 +121,12 @@ def call_tool(
     }
     if name == "save_record":
         proposal = SaveRecordParams(record=args.proposal("record"), store=store)
-        return change_text(
-            call.run(
-                application.save_record,
-                proposal,
-                cwd=cwd,
-                home=home,
-                channels=channels,
-            )
+        return call.run(
+            application.save_record, proposal, cwd=cwd, home=home, channels=channels
         )
     if name == "edit_record":
         edit = EditRecordParams(edit=args.proposal("edit"), store=store)
-        edit_result = call.run(
+        return call.run(
             application.edit_record, edit, cwd=cwd, home=home, channels=channels
         )
-        if isinstance(edit_result, MetadataResult):
-            return metadata_text(edit_result)
-        return change_text(edit_result)
     raise AssertionError(f"Unhandled tool {name}")

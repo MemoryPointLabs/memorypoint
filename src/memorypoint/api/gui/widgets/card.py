@@ -14,7 +14,7 @@ from memorypoint.domain.records.json import JSONValue, same_json
 from memorypoint.domain.records.kinds import CATALOG, FORM
 
 from .fields import Fields, Reader, previous, scalar, text_editor
-from .scope import Scope
+from .scope import Scope, ScopeInputError
 from .scroll import ScrollArea
 from .sections import Sections, tab_for
 
@@ -63,6 +63,19 @@ class Card(ttk.Frame):
         kind = CATALOG[self.kind]
         self.heading = ui("New " + self.kind, kind.new)
         self.save = ui("Save " + self.kind, kind.save)
+        self.scope = Scope(
+            self,
+            project,
+            root,
+            store,
+            stores,
+            record,
+            selectors=selectors,
+            compact=compact,
+        )
+        if not compact:
+            self.scope.frame.pack(fill="x")
+            divider(self)
         old: dict[str, JSONValue] = {}
         if targets:
             self.heading = ui("Edit " + self.kind, kind.edit)
@@ -80,6 +93,10 @@ class Card(ttk.Frame):
                 if old["kind"] != self.kind:
                     previous(self, old)
                     old = {}
+        if old and any(old[k] != record[k] for k in ("scopes", "exclusions")):
+            previous(self.scope.frame, old["scopes"])
+            if old["exclusions"]:
+                previous(self.scope.frame, old["exclusions"])
         if old and old["title"] != record["title"]:
             previous(self, old["title"])
         if not record["title"]:
@@ -155,21 +172,9 @@ class Card(ttk.Frame):
             wrapped(self, str(card["notice"]), "Card.Note.TLabel")
         self.fields = Fields(self, tuple(main), record, old)
         divider(self)
-        if old and any(old[k] != record[k] for k in ("scopes", "exclusions")):
-            previous(self, old["scopes"])
-            if old["exclusions"]:
-                previous(self, old["exclusions"])
-        self.scope = Scope(
-            self,
-            project,
-            root,
-            store,
-            stores,
-            record,
-            selectors=selectors,
-            compact=compact,
-        )
-        divider(self)
+        if compact:
+            self.scope.frame.pack(fill="x")
+            divider(self)
         self.details = Sections(self, groups, record, old)
         if readonly:
             self.lock(self)
@@ -230,8 +235,18 @@ class Card(ttk.Frame):
             if not same_json(self.record.get(key), value)
         }
 
-    def show_error(self, message: str) -> None:
-        """Reveal the relevant card section and show the host's validation error."""
+    def show_error(self, error: str | ValueError) -> None:
+        """Reveal the field that blocked local or host validation."""
+        if isinstance(error, ScopeInputError):
+            if not self.scope.open:
+                self.scope.toggle()
+            row = error.entry.master
+            assert isinstance(row, ttk.Frame)
+            self.place_error(str(error), row)
+            self.scroll_area.reveal(error.entry, 100)
+            error.entry.focus_set()
+            return
+        message = str(error)
         after: tk.Widget = self.title_bar
         for field in FORM[self.kind]:
             issue = next(
@@ -265,8 +280,11 @@ class Card(ttk.Frame):
                     f"Fill in “{field.english}”.", f"Заполните поле «{field.label}»."
                 )
             break
+        self.place_error(message, after)
+        self.scroll_area.reveal(self.error, 120)
+
+    def place_error(self, message: str, after: tk.Widget) -> None:
         self.error.configure(text=message.strip())
         self.error.pack_forget()
         self.error.pack(fill="x", in_=after.master, after=after, pady=pixels(6))
         self.error.lift()
-        self.scroll_area.reveal(self.error, 120)

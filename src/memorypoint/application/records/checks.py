@@ -18,7 +18,9 @@ def record_problems(
     ):
         for number, path in missing_paths(project, paths or []):
             problems.append(
-                f'{name}[{number}]: path "{path}" does not exist. '
-                "Fix: use an existing path or a path pattern."
+                f'{name}[{number}]: path "{path}" does not exist in '
+                f'project "{project.key}" (root: {project.root}). '
+                "Fix: check the project and use an existing project-relative "
+                "path or a pattern matching the intended scope."
             )
     return problems + link_problems(record, every)

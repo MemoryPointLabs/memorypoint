@@ -39,7 +39,9 @@ def at_pointer(document: object, pointer: str) -> JSONValue:
     if pointer == "":
         return json_value(document, pointer)
     if not pointer.startswith("/") or re.search(r"~(?![01])", pointer):
-        raise ValueError(f"{pointer!r}: invalid JSON Pointer; use /field/subfield.")
+        raise ValueError(
+            f"{pointer!r}: invalid JSON Pointer. Use /statement or /field/subfield."
+        )
     current = document
     for part in pointer[1:].split("/"):
         key = part.replace("~1", "/").replace("~0", "~")

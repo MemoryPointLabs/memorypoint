@@ -1,6 +1,6 @@
 {
   "name": "memorypoint",
-  "version": "2026.12.7",
+  "version": "2026.12.8",
   "description": "Installation information for Memory Point, a long-term memory system for Codex CLI and Claude Code.",
   "license": "SEE LICENSE IN LICENSE",
   "author": "Memory Point Labs",
