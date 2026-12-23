@@ -20,6 +20,13 @@ def open_editor(cwd: Path) -> int:
     except tkinter.TclError as error:
         raise EditorUnavailable(f"Cannot open Memory Point editor: {error}") from error
 
+    from ..theme.style import desktop_fonts_available
     from .main import run_editor
 
+    if not desktop_fonts_available(root):
+        root.destroy()
+        raise EditorUnavailable(
+            "The X11 display lacks Unicode fonts. Install X11 fixed Unicode fonts "
+            "or use Python with Xft-enabled Tk."
+        )
     return run_editor(root, cwd)

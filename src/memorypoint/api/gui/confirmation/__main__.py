@@ -37,7 +37,13 @@ def main() -> None:
 
     print('"building"', flush=True)
     root.withdraw()
+    from ..theme.style import desktop_fonts_available
     from .dialog import Editor
+
+    if not desktop_fonts_available(root):
+        root.destroy()
+        print('"unavailable"')
+        return
 
     try:
         editor = Editor(root, json.loads(proposal))

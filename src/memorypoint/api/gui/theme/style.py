@@ -159,6 +159,37 @@ class Flow(ttk.Frame):
 fonts: dict[str, str] = {}
 
 
+def line_height(widget: tk.Misc, role: str) -> int:
+    return int(widget.tk.call("font", "metrics", fonts[role], "-linespace"))
+
+
+def _core_x11(widget: tk.Misc) -> bool:
+    if widget.tk.call("tk", "windowingsystem") != "x11":
+        return False
+    try:
+        return str(widget.tk.call("tk::pkgconfig", "get", "fontsystem")) != "xft"
+    except tk.TclError:
+        # Tk 8.6 registers this command only when built with Xft.
+        return True
+
+
+def _unicode_font(height: int, weight: str) -> str:
+    # X11 core Helvetica lacks Cyrillic. Pin the Unicode encoding and a half-em
+    # cell (XLFD widths are in tenths of a pixel) to avoid double-width fallback.
+    stroke = "bold" if weight == "bold" else "medium"
+    return f"-misc-fixed-{stroke}-r-normal--{height}-*-*-*-c-{height * 5}-iso10646-1"
+
+
+def desktop_fonts_available(root: tk.Tk) -> bool:
+    """X servers with only built-in fonts can silently omit Cyrillic text."""
+    if not _core_x11(root):
+        return True
+    body = _unicode_font(16, "normal")
+    latin = root.tk.call("font", "measure", body, "A")
+    cyrillic = root.tk.call("font", "measure", body, "Я")
+    return int(latin) == int(cyrillic) > 0
+
+
 def _typography(master: ttk.Frame) -> None:
     families = set(font.families(master))
     system = font.nametofont("TkDefaultFont").actual("family")
@@ -166,6 +197,7 @@ def _typography(master: ttk.Frame) -> None:
         (f for f in ("Inter", "Segoe UI", "Noto Sans") if f in families), system
     )
     mono = font.nametofont("TkFixedFont").actual("family")
+    core_x11 = _core_x11(master)
     for role, size, weight in (
         ("Body", 16, "normal"),
         ("Label", 15, "bold"),
@@ -178,6 +210,10 @@ def _typography(master: ttk.Frame) -> None:
         ("Note", 14, "normal"),
         ("Code", 15, "normal"),
     ):
+        height = pixels(size)
+        if core_x11:
+            fonts[role] = _unicode_font(height, weight)
+            continue
         fonts[role] = "MemoryPoint" + role
         # Negative font sizes are Tk pixels, already scaled for this display.
         master.tk.call(
@@ -187,7 +223,7 @@ def _typography(master: ttk.Frame) -> None:
             "-family",
             mono if role == "Code" else face,
             "-size",
-            -pixels(size),
+            -height,
             "-weight",
             weight,
         )
@@ -448,8 +484,8 @@ def apply_theme(master: ttk.Frame, palette: Palette) -> None:
         arrowcolor=p.muted,
     )
     style.map("Vertical.TScrollbar", background=[("active", p.muted)])
-    body = font.nametofont(fonts["Body"]).metrics("linespace")
-    button = font.nametofont(fonts["Button"]).metrics("linespace")
+    body = line_height(master, "Body")
+    button = line_height(master, "Button")
     style.layout("Search.TEntry", [("Entry.textarea", {"sticky": "nsew"})])
     style.configure(
         "Apply.TButton",

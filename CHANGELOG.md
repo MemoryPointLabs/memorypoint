@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.10 · 2026-12-23
+
+- Fix broken Cyrillic text in Linux confirmation windows and the desktop editor. On legacy X11 displays without Unicode fonts, automatic confirmation uses the client form.
+
 ## 2026.12.9 · 2026-12-23
 
 - Add the Memory Point icon to the editor and confirmation windows, keep navigation visible on narrow screens and update the product description across packages and MCP.

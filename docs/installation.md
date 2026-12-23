@@ -4,9 +4,9 @@ Start with the [quick start](../README.md#quick-start). Once your client is conn
 
 The CLI requires Python 3.11 or newer. Keep the Python environment you install into. The client plugins use the absolute path of its executable.
 
-## Install version 2026.12.7
+## Install the latest release
 
-For a fresh installation, run `uv tool install memorypoint==2026.12.7`.
+For a fresh installation, run `uv tool install memorypoint`.
 The package requires `memorypoint-embeddings==1.0.0`. Both packages
 come from PyPI. The model and tokenizer ship together, so local search
 does not require a separate model download or an API key.
@@ -125,8 +125,11 @@ You can resize the window manually.
 
 On Linux, use Python with Xft-enabled Tk for scalable, antialiased fonts.
 [Astral's Linux builds from 20261208](https://github.com/astral-sh/python-build-standalone/releases/tag/20261208)
-include Xft. If your Python uses an older bitmap-only Tk build, reinstall
-Memory Point with an Xft-enabled interpreter and reconnect the client plugins.
+include Xft. On older X11 builds without Xft, Memory Point uses the Unicode
+Fixed bitmap font to keep Latin and Cyrillic letters aligned. If the display
+lacks that font, `auto` falls back to an MCP form and `gui` leaves the change
+unapplied. To restore smooth text, reinstall Memory Point with an Xft-enabled
+Python, reconnect the client plugins and restart the clients.
 
 ### Other MCP clients
 
