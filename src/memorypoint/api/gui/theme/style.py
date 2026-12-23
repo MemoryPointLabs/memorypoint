@@ -280,6 +280,13 @@ def setup_ttk_styles(master: ttk.Frame) -> None:
     """Initialise the shared style once before the designer creates controls."""
     style = ttk.Style(master)
     style.theme_use("clam")
+    # Tk changes even readonly selections before the window receives the wheel.
+    # The open popup uses a separate listbox with its own scrolling bindings.
+    for sequence in master.bind_class("TCombobox"):
+        if sequence.endswith(
+            ("MouseWheel>", "TouchpadScroll>", "Button-4>", "Button-5>")
+        ):
+            master.unbind_class("TCombobox", sequence)
     _typography(master)
     for name in ("Link.TButton", "Icon.TButton", "Details.TButton", "TMenubutton"):
         style.layout(

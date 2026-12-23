@@ -139,7 +139,7 @@ class Draft(ttk.Frame):
         try:
             fields = self.card.read()
         except ValueError as error:
-            self.card.show_error(str(error))
+            self.card.show_error(error)
         else:
             action(
                 application.EditorDraft(

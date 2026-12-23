@@ -72,13 +72,23 @@ server's environment. Projects and tool arguments cannot enable it.
 Validation, duplicate detection and checks for changes during the request
 still apply. The agent cannot delete a record without a direct decision.
 
-The editor runs on the machine hosting Memory Point. It needs Tkinter and Tcl/Tk
-for that Python installation and access to your graphical session. On Linux
-the server needs a working `DISPLAY` and permission to use it. The Codex and
-Claude Code plugins forward `DISPLAY` and `XAUTHORITY` from the client's session
-when it starts the server. After upgrading, reconnect each plugin and restart
-the client from your desktop session. For other Linux clients that filter the
-environment, allow these two variables in the MCP server configuration.
+The editor runs on the machine hosting Memory Point. It needs Tkinter and
+Tcl/Tk for that Python installation and access to your graphical session.
+On Linux, the Codex and Claude Code plugins forward `DISPLAY` and `XAUTHORITY`
+from the client's session. After upgrading, reconnect each plugin and restart
+the client from your desktop session. For other Linux clients, allow these
+variables in the MCP server configuration. A supplied `DISPLAY` takes precedence.
+Setting it to an empty string disables the desktop window.
+
+If a background server starts on Linux with `DISPLAY` absent, Memory Point
+checks for a desktop each time it needs a window. Discovery uses `loginctl`
+and the JSON output of `systemctl --user show-environment` (systemd 250 or
+later). It requires one active, unlocked local desktop for the server user
+and an X11 or Xwayland display with a user-owned `XAUTHORITY` file. Only the
+editor process receives the discovered settings. If the desktop cannot be
+identified or accessed, `auto` uses the client form and `gui` leaves the
+change unapplied.
+
 If you work from a phone, enable MCP forms in the client. Choose `elicitation`
 to skip the desktop step. In `auto`, the form shows the latest validated
 edits and selected store. Moving the pointer, clicking, scrolling or typing
@@ -156,8 +166,9 @@ secret settings. Keep the token out of command arguments, repositories and
 logs. The default port is 8765. Only URL-safe letters, digits, underscores
 and hyphens are accepted, with a minimum length of 32.
 
-The endpoint uses the launching directory when the caller omits `cwd`.
-Clients can supply a different absolute directory. **The token grants the
+The endpoint uses the launching directory when the caller omits `cwd` or
+passes `.` or `./`. Clients can supply a different existing absolute
+directory. **The token grants the
 operator's Memory Point access**, including the active confirmation policy.
 Keep the endpoint private. Stop the command to close the listener and unset
 `MEMORYPOINT_HTTP_TOKEN` when finished. To rotate access, start it again with

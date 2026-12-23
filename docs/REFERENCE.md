@@ -16,7 +16,7 @@ in the same store together.
 |---|---|
 | `kind` | `rule`, `recommendation`, `decision`, `adr`, `fact`, `risk`, `procedure`, `question`, `profile` |
 | `title` | one line, up to 120 characters: the knowledge in a few words, with its key value (indexes show only the title) |
-| `statement` | the essence, up to 1,000 characters: one requirement or one piece of knowledge, only what the user stated or confirmed |
+| `statement` | one requirement or piece of confirmed knowledge, including essential conditions and exceptions, up to 2,000 characters |
 | `scopes` | 1–32: `.` (the current project), `./` (the whole store), a folder (`app/`, everything inside it), a file (`app/pay.py`) or a `.gitignore`-style pattern (`**/docs/`, `**/*_test.py`) |
 | `exclusions` | 0–32 paths or patterns where the record does not apply |
 | `areas` | 0–5 topic tags; they help search and never change where a record applies |
@@ -25,7 +25,12 @@ in the same store together.
 | `question_id` | the open question this record answers; the question counts as closed while the answer is in effect |
 | `related` | 0–10 ids of related records |
 
-Except for open profile JSON values, every other text field holds up to 1,000 characters; in lists, each item. Concrete paths in the current project must exist when saved. Patterns and paths in another project can be declared before that project is downloaded. Records store portable project-qualified paths. The store-wide scope is written as the literal `./`.
+Unless a field states another limit, each text value or list item holds up to 1,000 characters. Open profile JSON values are exempt. Concrete paths in the current project must exist when saved. Patterns and paths in another project can be declared before that project is downloaded. Records store portable project-qualified paths. The store-wide scope is written as the literal `./`.
+
+**Shared stores.** Upgrade all readers before saving statements longer than
+1,000 characters. Older versions validate stored records against their original
+limit and may reject further writes to a store containing a longer statement.
+Existing records require no conversion.
 
 ### 1.2. Fields of each kind
 
@@ -403,13 +408,17 @@ provides the same six tools. Choose a client with form support for elicitation. 
 error is a result with `isError: true`. Input errors come as a list:
 
 ```text
-2 errors. Fix and call again.
-#3 when: 1240 chars, limit 1000. Fix: shorten to 1000 chars or less.
-#5 scopes[2]: path "src/billng/" does not exist. Fix: use an existing path or a path pattern.
+2 errors. Correct the input before retrying.
+title: 124 chars, limit 120. Fix: Rewrite concisely. Aim for 108 chars or fewer.
+when: 1240 chars, limit 1000. Fix: Rewrite concisely. Aim for 900 chars or fewer.
 ```
 
-An argument a tool does not have is an error too: `path: unknown argument. Fix:
-use query, kinds, archive_offset, states.`
+After a length error, rewrite once with 10% to spare. For a statement the
+target is 1,800 characters. The full 2,000 are valid. Keep facts, conditions
+and exceptions in the statement. If necessary, restructure once by moving
+background to `additions` or separating independent points. If the text still
+exceeds the limit or the meaning would change, stop and tell the user.
+Memory Point never truncates a submission.
 
 | Tool | Input | When to use and result |
 |---|---|---|
@@ -427,6 +436,26 @@ forms together with `get_record_form` and reuse them for the same store and
 session. The server validates the complete proposal, including the final
 length of a patched statement. A shorter patch can still exceed that limit.
 
+**Write results.** Both `save_record` and `edit_record` keep the human-readable
+reply and return `structuredContent`. Check `applied` before reporting a write.
+For example, a proposal awaiting review returns `isError: false` and
+`{"status":"review_required","applied":false,"candidate_ids":[...]}`.
+
+| Status | Applied | Interpretation |
+|---|---|---|
+| `saved`, `replaced` | true | `id` is the primary new version. `ids` contains all published version IDs, primary first. The status describes the primary change. |
+| `edited` | true | `action` changed metadata on the target `ids`. |
+| `duplicate`, `unchanged` | false | `existing_id` identifies the stored record. |
+| `review_required`, `questions_required` | false | Resolve the listed candidates or questions before proceeding. |
+| `changes_requested`, `skipped` | false | Follow the user's response. |
+| `validation_error` | false | The input or current state prevented the change. Read the error before deciding how to proceed. |
+| `declined`, `cancelled`, `timeout`, `unavailable`, `invalid_confirmation`, `confirmation_failed` | false | No approval was applied. Follow the confirmation message. |
+| `unknown` | null | The server could not establish the outcome. Read back the affected records before considering another write. |
+
+Supply related changes inside `record.review` for creation or `edit.review`
+for replacement. For example, `record.review.add` holds additional records
+for the same store.
+
 | Argument | Type and requiredness | Meaning and existing restrictions |
 |---|---|---|
 | `get_context.paths` | optional string array | up to 10 project paths; prefer paths relative to the repository root and end folders with `/`; omit or pass `[]` for start context; a folder request does not list its subtree |
@@ -435,7 +464,7 @@ length of a patched statement. A shorter patch can still exceed that limit.
 | `get_record.history` | optional boolean | summaries of earlier and later versions; defaults to false; cannot be true with `fields`; read a version by id for its full contents |
 | `get_record.as_of` | optional zoned timestamp | select the effective version of each record |
 | `get_record.known_at` | optional zoned timestamp | registration cutoff with `as_of`, defaults to now |
-| `get_record.fields` | optional string array | non-empty list of RFC 6901 JSON Pointers, e.g. `/properties/memory/bytes`; array indexes start at 0; escape `~` as `~0` and `/` as `~1` in keys; missing paths are errors; do not combine with `details/history`; omit for full records |
+| `get_record.fields` | optional string array | RFC 6901 JSON Pointers such as `["/statement", "/title"]` or `["/properties/memory/bytes"]`. Array indexes start at 0. Escape `~` as `~0` and `/` as `~1` in keys. Empty lists, missing paths and combinations with `details/history` are errors. Omit for full records. |
 | `search_records.query` | optional string | up to 512 Unicode characters including whitespace and quotes. Longer queries return an error. Double quotes require literal phrases. Omit or leave empty for newest first within the selected filters |
 | `search_records.kinds` | optional kind array | include `archive` for sources, omit or pass `[]` for all record kinds and sources |
 | `search_records.archive_offset` | optional non-negative integer | skip this many ranked archive excerpts. Use the offset returned on the preceding page |
@@ -638,13 +667,20 @@ argument can enable this mode. Unresolved review questions still stop a write.
 The `confirmation` field records how a version was created. For a later change,
 including retirement by replacement, see `state_changed.confirmation`.
 
-The editor shows the proposed title, statement and fields of the selected
-kind. A procedure keeps the steps in order. Added and removed steps carry
+For a single record, **Store**, **Projects** and the collapsed **Scope** appear
+under the header, above the title, statement and fields of the selected kind.
+In a batch, each expanded card shows its own destination after its text.
+A procedure keeps the steps in order. Added and removed steps carry
 plus and minus marks. Replacements show the previous text above the editable
 proposal. Open **Scope** for included and excluded paths. **More** (Alt+I)
 contains tabs for kind-specific fields, dates, tags, links and notes.
-In a batch each expandable card retains its draft. **Before** shows a
-read-only version, **After** shows the proposed replacement. **Preview**
+The batch list starts with every card collapsed, including when you return
+from preview. Closing a card also closes **Scope** and **More** and preserves
+your edits. A validation error opens the affected card for correction.
+Scrolling over a closed selector leaves its value unchanged. Open the selector
+to choose a different store or project.
+
+**Before** shows a read-only version, **After** shows the proposed replacement. **Preview**
 (Alt+R) shows the complete proposal and any cited sources. Deleting or restoring a version opens a
 read-only review.
 
@@ -829,7 +865,13 @@ Reading a historical ID still opens that exact version. When a record
 changes, examine the returned references to it or its predecessors before
 deciding whether another change is needed. Each change has its own approval.
 
-All six tools accept an optional absolute `cwd`. Record tools also accept `store` to address a connected store explicitly. IDs identify the owning store as `store~id`. Editing, merging and linking stay within that store.
+All six tools use the connection's starting directory when `cwd` is omitted,
+`.` or `./`. For another project supply its existing absolute directory.
+Other relative paths are rejected. Supplying `/` selects the filesystem root
+and can change which stores and records are visible.
+`get_context` uses the project's active stores automatically. The other
+tools accept `store` to select a connected store. IDs identify the owner
+as `store~id`. Editing, merging and linking stay within that store.
 
 ## 4. Delivery
 

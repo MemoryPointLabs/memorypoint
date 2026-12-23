@@ -67,6 +67,12 @@ class Proposal(ttk.Frame):
     def collapse(self) -> None:
         self.content.pack_forget()
         self.open = False
+        for card in (self.draft, self.original):
+            if card:
+                if card.scope.open:
+                    card.scope.toggle()
+                if card.details.open:
+                    card.details.toggle()
         self.arrow.configure(text="⌄")
         for widget in self.summary.winfo_children():
             widget.destroy()

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.MemoryPointLabs/memorypoint",
+  "title": "Memory Point",
+  "description": "Save project rules and decisions locally, share them across AI agents and track changes over time.",
+  "repository": {
+    "url": "https://github.com/MemoryPointLabs/memorypoint",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/MemoryPointLabs/memorypoint#quick-start",
+  "version": "2026.12.8",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "memorypoint",
+      "version": "2026.12.8",
+      "runtimeHint": "uvx",
+      "transport": { "type": "stdio" },
+      "packageArguments": [
+        { "type": "positional", "value": "mcp" },
+        { "type": "positional", "value": "serve" }
+      ]
+    }
+  ]
+}

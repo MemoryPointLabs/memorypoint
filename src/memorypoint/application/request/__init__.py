@@ -41,8 +41,8 @@ class ConfirmationError(CommandError):
 
 
 def errors_text(errors: list[str]) -> str:
-    """`N errors. Fix and call again.` and one line per error."""
+    """Summarize invalid input without requesting an unconditional retry."""
     count = f"{len(errors)} errors"
     if len(errors) == 1:
         count = "1 error"
-    return "\n".join([f"{count}. Fix and call again.", *errors]) + "\n"
+    return "\n".join([f"{count}. Correct the input before retrying.", *errors]) + "\n"

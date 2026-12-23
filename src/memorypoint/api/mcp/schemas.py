@@ -18,6 +18,18 @@ TEXTS = {"type": "array", "items": {"type": "string"}}
 # kind-specific forms and the server's full diagnostic on the final record.
 _FIELDS = {field.name: field for field in FORM["fact"]}
 _STATEMENT = {"type": "string", "maxLength": _FIELDS["statement"].limit}
+_REVIEW = {
+    "type": "object",
+    "properties": {
+        "keep": TEXTS,
+        "replace": TEXTS,
+        "edit": {"type": "object", "additionalProperties": {"type": "object"}},
+        "hold": {"type": "object", "additionalProperties": {"type": "string"}},
+        "add": {"type": "array", "items": {"type": "object"}},
+        "entities": TEXTS,
+    },
+    "additionalProperties": False,
+}
 SCHEMAS: dict[str, dict[str, Any]] = {
     "get_context": {
         "properties": {
@@ -34,6 +46,8 @@ SCHEMAS: dict[str, dict[str, Any]] = {
         "properties": {
             "ids": {
                 **TEXTS,
+                "minItems": 1,
+                "maxItems": MAX_RECORDS,
                 "description": (
                     f"Required list of 1–{MAX_RECORDS} record or archive ids "
                     "from context or search results."
@@ -63,9 +77,10 @@ SCHEMAS: dict[str, dict[str, Any]] = {
             },
             "fields": {
                 **TEXTS,
+                "minItems": 1,
                 "description": (
-                    "Non-empty list of RFC 6901 JSON Pointers, e.g. "
-                    "/properties/memory/bytes. Array indexes start at 0; escape ~ "
+                    'RFC 6901 JSON Pointers, e.g. ["/statement", "/title"] or '
+                    '["/properties/memory/bytes"]. Array indexes start at 0. Escape ~ '
                     "as ~0 and / as ~1 in keys. Missing paths are errors. Do not "
                     "combine with details/history. Omit for full records."
                 ),
@@ -123,12 +138,16 @@ SCHEMAS: dict[str, dict[str, Any]] = {
         "properties": {
             "record": {
                 "type": "object",
-                "description": "Include kind-specific fields from get_record_form.",
+                "description": (
+                    "Include kind-specific fields from get_record_form. "
+                    "Put related changes in record.review."
+                ),
                 "required": ["kind", "title", "statement", "scopes"],
                 "properties": {
                     "kind": {"type": "string", "enum": list(KINDS)},
                     "title": {"type": "string", "maxLength": _FIELDS["title"].limit},
                     "statement": _STATEMENT,
+                    "review": _REVIEW,
                     "scopes": {
                         **TEXTS,
                         "minItems": _FIELDS["scopes"].min_items,
@@ -159,10 +178,12 @@ SCHEMAS: dict[str, dict[str, Any]] = {
                     },
                     "id": {"type": "string"},
                     "statement": _STATEMENT,
+                    "review": _REVIEW,
                 },
                 "description": (
                     "Use id except for merges (ids, at least two) and rename_area. "
-                    "replace: put changed fields directly in edit. List fields "
+                    "replace: put changed fields directly in edit and related "
+                    "changes in edit.review. List fields "
                     "to remove in clear. For exact edits use patches: "
                     '[{"field":"statement","old":"unique fragment","new":"new text"}] '
                     'or [{"step":2,"op":"before","text":"new step"}] '
@@ -191,7 +212,11 @@ for tool in (
 for schema in SCHEMAS.values():
     schema["properties"]["cwd"] = {
         "type": "string",
-        "description": "Absolute working directory.",
+        "description": (
+            "Omit for the current project. Both '.' and './' use the connection's "
+            "starting directory. For another project use its existing absolute "
+            "directory. Never guess a path."
+        ),
     }
 READ_ONLY = types.ToolAnnotations(read_only_hint=True, open_world_hint=False)
 # Promises of Memory Point: a repeated call changes nothing more.

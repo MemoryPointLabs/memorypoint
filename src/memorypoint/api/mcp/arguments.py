@@ -13,11 +13,17 @@ class Arguments:
 
     def __init__(self, tool: str, raw: Mapping[str, object]) -> None:
         allowed = SCHEMAS[tool]["properties"]
-        errors = [
-            f"{key}: unknown argument. Fix: use {', '.join(allowed)}."
-            for key in raw
-            if key not in allowed
-        ]
+        errors = []
+        for key in raw:
+            if key in allowed:
+                continue
+            hint = f"use {', '.join(allowed)}."
+            if tool == "get_context" and key == "store":
+                hint = "omit store. get_context uses the project's active stores."
+            elif key == "review" and tool in ("save_record", "edit_record"):
+                parent = "record" if tool == "save_record" else "edit"
+                hint = f"put review inside {parent} as {parent}.review."
+            errors.append(f"{key}: unknown argument. Fix: {hint}")
         if errors:
             raise CommandError(errors_text(errors))
         self.raw = raw

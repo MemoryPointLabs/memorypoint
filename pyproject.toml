@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "memorypoint"
-version = "2026.12.7"
+version = "2026.12.8"
 description = "Local, versioned memory for AI coding agents. Reuse decisions across Codex CLI and Claude Code. Share the reasoning behind your code through Git. Free for noncommercial use under PolyForm Strict 1.0.0."
 readme = "README.md"
 requires-python = ">=3.11"

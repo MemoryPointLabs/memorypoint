@@ -92,9 +92,8 @@ class Editor:
         self.ui.header.bind("<Configure>", self.wrap_heading)
         self.area = ScrollArea(self.ui.pages)
         self.items: list[Proposal] = []
-        self.fit_on_layout(self.area.body)
         self.review = Review(self.ui.pages)
-        self.fit_on_layout(self.review.text)
+        self.pending_fit: str | None = None
         self.evidence = str(proposal["evidence"])
         self.summary = str(proposal["destination"]) + "\n\n" + str(proposal["summary"])
         self.reviewed: tuple[str, list[dict[str, JSONValue]]] | None = (
@@ -142,11 +141,25 @@ class Editor:
                 )
                 self.items.append(item)
                 item.pack(fill="x", pady=(0, pixels(8) if self.batch else 0))
-            self.switch()
+            self.show_cards()
             if self.has_details:
                 self.show_review()
         else:
             self.show_review()
+
+    def prepare_layout(self) -> None:
+        """Measure at the final width while the root is still withdrawn."""
+        # A withdrawn root can be 1x1. Give its panel the available space so
+        # Tk can wrap the text and arrange the controls before the first map.
+        panel = self.ui.panel
+        panel.grid_remove()
+        panel.place(width=self.geometry.width, height=self.geometry.maximum_height)
+        self.root.update_idletasks()
+        self.fit()
+        panel.grid()
+        for content in (self.area.body, self.review.text):
+            for sequence in ("<Map>", "<Configure>"):
+                content.bind(sequence, self.fit_on_layout, add="+")
 
     def watch_input(self, event: tk.Event[tk.Misc]) -> None:
         """Observe input before a widget or shortcut consumes the event."""
@@ -190,30 +203,26 @@ class Editor:
         self.ui.cancel.grid_configure(row=6 if compact else 5)
         self.ui.save.grid_configure(row=6 if compact else 5)
 
-    def fit_on_layout(self, content: ttk.Frame | tk.Text) -> None:
-        """A previously hidden page can reappear without a size change."""
-        for sequence in ("<Map>", "<Configure>"):
-            content.bind(sequence, lambda e: self.root.after_idle(self.fit), add="+")
+    def fit_on_layout(self, event: tk.Event[tk.Misc]) -> None:
+        """Coalesce layout changes, including a previously hidden page reappearing."""
+        if self.pending_fit is None and self.geometry.automatic:
+            self.pending_fit = self.root.after_idle(self.fit)
 
     def fit(self) -> None:
         """Fit the visible card after layout, until the user resizes the window."""
+        self.pending_fit = None
         if not self.geometry.automatic:
             return
         if self.review.winfo_manager():
-            text = self.review.text
-            if not text.winfo_ismapped():
-                return
-            content = visible_text_height(text)
+            content = visible_text_height(self.review.text)
             if content is None:
                 self.geometry.fit(self.geometry.maximum_height)
                 return
-        elif self.area.winfo_ismapped():
-            if self.batch:
-                self.geometry.fit(self.geometry.maximum_height)
-                return
-            content = self.area.body.winfo_reqheight()
-        else:
+        elif self.batch:
+            self.geometry.fit(self.geometry.maximum_height)
             return
+        else:
+            content = self.area.body.winfo_reqheight()
         # During a resize Tk can report the new window height and the old
         # canvas height in the same callback. The fixed rows size independently.
         chrome = self.ui.panel.winfo_reqheight() - self.ui.pages.winfo_reqheight()
@@ -258,15 +267,30 @@ class Editor:
         self.area.reveal(card.scope.frame, 60)
         card.scope.store.focus_set()
 
+    def show_cards(self) -> None:
+        if self.batch:
+            for item in self.items:
+                if item.open:
+                    item.collapse()
+        else:
+            self.items[0].expand()
+        self.show_editor()
+
     def switch(self, event: tk.Event[tk.Misc] | None = None) -> Card:
-        self.review.pack_forget()
-        self.ui.selector.grid_remove()
         item = self.items[self.index]
         card = item.expand()
         if item.before:
             item.version(False)
+        self.show_editor()
+        if event:
+            self.area.reveal(item)
+            card.title.focus_set()
+        return card
+
+    def show_editor(self) -> None:
+        self.review.pack_forget()
+        self.ui.selector.grid_remove()
         self.area.pack(fill="both", expand=True)
-        heading = card.heading
         if self.batch:
             heading = (
                 ui("Edit records", "Исправление записей")
@@ -274,6 +298,10 @@ class Editor:
                 else ui("New records", "Новые записи")
             )
             heading += f" · {len(self.records)}"
+        else:
+            draft = self.items[0].draft
+            assert draft
+            heading = draft.heading
         self.ui.heading.configure(text=heading)
         if self.has_details:
             label = (
@@ -286,10 +314,6 @@ class Editor:
         else:
             self.ui.details.grid_remove()
         self.ui.save.configure(text=self.save_label())
-        if event:
-            self.area.reveal(item)
-            card.title.focus_set()
-        return card
 
     def save_label(self) -> str:
         if not self.records:
@@ -331,7 +355,7 @@ class Editor:
 
     def sources(self) -> None:
         if self.review.winfo_manager():
-            self.switch()
+            self.show_cards()
         elif self.validate_edits():
             self.show_review()
 
@@ -339,7 +363,7 @@ class Editor:
         if not self.records:
             return
         if self.review.winfo_manager():
-            self.switch()
+            self.show_cards()
             return
         self.switch().toggle_details()
 
@@ -384,7 +408,8 @@ class Editor:
             try:
                 edits.append(item.draft.changes() if item.draft else {})
             except ValueError as exc:
-                self.show_error(index, str(exc))
+                print('"invalid_input"', flush=True)
+                self.show_error(index, exc)
                 return False
         first = self.items[0].draft if self.items else None
         store = first.scope.store.get() if first else self.store
@@ -404,7 +429,7 @@ class Editor:
             return False
         raise ValueError("Invalid reply to a desktop revision")
 
-    def show_error(self, index: int, message: str) -> None:
+    def show_error(self, index: int, message: str | ValueError) -> None:
         self.reviewed = None
         if len(self.records) > 1:
             self.ui.selector.current(index)

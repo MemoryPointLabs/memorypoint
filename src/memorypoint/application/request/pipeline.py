@@ -61,7 +61,10 @@ class RequestPipeline:
         if cwd is None:
             cwd = Path.cwd()
         if not cwd.is_absolute() or not cwd.is_dir():
-            raise CommandError(f"Expected an absolute working directory, got {cwd!r}")
+            raise CommandError(
+                f"Expected an existing absolute working directory, got {cwd!r}. "
+                "Omit cwd for the current project. Do not guess another directory."
+            )
         cwd = cwd.resolve()
         try:
             author = resolve_author(cwd)

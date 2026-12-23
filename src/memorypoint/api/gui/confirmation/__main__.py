@@ -64,11 +64,20 @@ def main() -> None:
             editor.reset_idle_timer()
             print('"ready"', flush=True)
 
+    def disconnected(fd: int, mask: int) -> None:
+        # Validation reads its reply synchronously on this same thread.
+        # Between callbacks the host can only close the private pipe.
+        root.destroy()
+        raise SystemExit(1)
+
     # Unbinding this shared sequence can remove the scroll and fit handlers
     # on older Tkinter versions.
     editor.area.body.bind("<Configure>", observe_layout, add="+")
     binding = root.bind("<Map>", ready)
     print('"layout"', flush=True)
+    editor.prepare_layout()
+    if sys.platform != "win32":
+        root.tk.createfilehandler(sys.stdin.fileno(), tk.READABLE, disconnected)
     root.deiconify()
     root.mainloop()
     print(json.dumps(editor.decision))

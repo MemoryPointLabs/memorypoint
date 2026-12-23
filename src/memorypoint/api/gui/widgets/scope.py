@@ -230,6 +230,14 @@ class Paths(ttk.Frame):
         entry.event_generate("<<DraftChanged>>")
 
 
+class ScopeInputError(ValueError):
+    """Identify the exact entry to reveal when a project or path is invalid."""
+
+    def __init__(self, entry: ttk.Entry, message: str) -> None:
+        super().__init__(message)
+        self.entry = entry
+
+
 class ProjectGroup(ttk.Frame):
     """A single project and its own paths. A project alone covers its root."""
 
@@ -258,14 +266,17 @@ class ProjectGroup(ttk.Frame):
             return paths or ["."]
         name = self.folder_key or self.project.get().removeprefix("./").rstrip("/")
         if not self.folder_key and not re.fullmatch(PROJECT_NAME, name):
-            raise ValueError(ui("Enter a project name.", "Укажите имя проекта."))
+            raise ScopeInputError(
+                self.project, ui("Enter a project name.", "Укажите имя проекта.")
+            )
         prefix = f"./{name}/"
         if not paths:
             return [prefix]
-        if any(not path.strip() or path.startswith("./") for path in paths):
-            raise ValueError(
-                ui("Enter a relative path.", "Укажите относительный путь.")
-            )
+        for entry, path in zip(self.paths.entries, paths, strict=True):
+            if not path.strip() or path.startswith("./"):
+                raise ScopeInputError(
+                    entry, ui("Enter a relative path.", "Укажите относительный путь.")
+                )
         return [prefix + path for path in paths]
 
 
@@ -285,7 +296,6 @@ class Scope:
         compact: bool = False,
     ) -> None:
         self.frame = style.panel(parent)
-        self.frame.pack(fill="x")
         self.store, self.mode = destination(
             self.frame,
             stores,

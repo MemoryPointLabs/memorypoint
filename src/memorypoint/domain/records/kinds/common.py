@@ -18,7 +18,8 @@ HEAD = (
         "text",
         "Основной текст",
         required=True,
-        hint="current terms and exceptions",
+        limit=2000,
+        hint="keep the main point, conditions and exceptions concise",
     ),
 )
 
@@ -47,20 +48,21 @@ EXCLUSIONS = Field(
     review_label="Excludes",
     hint="excluded paths or globs",
 )
+AREAS = Field(
+    "areas",
+    "texts",
+    "Темы",
+    max_items=5,
+    group="details",
+    action="Добавить тему",
+    review_label="Tags",
+    hint="reuse topic labels",
+)
 
 TAIL = (
     SCOPES,
     EXCLUSIONS,
-    Field(
-        "areas",
-        "texts",
-        "Темы",
-        max_items=5,
-        group="details",
-        action="Добавить тему",
-        review_label="Tags",
-        hint="reuse topic labels",
-    ),
+    AREAS,
     Field(
         "additions",
         "text",

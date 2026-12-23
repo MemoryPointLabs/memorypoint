@@ -210,7 +210,7 @@ class Related(ttk.Frame):
             try:
                 fields = card.read()
             except ValueError as error:
-                card.show_error(str(error))
+                card.show_error(error)
                 return
             if any(
                 not same_json(value, entry.values.get(name))
