@@ -59,19 +59,10 @@ jobs:
           print("model=" + model["version"])
           PY
       - run: uv build --no-sources --out-dir dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: product
           path: dist/*
-          if-no-files-found: error
-      - name: Bundle the pinned model for the first release
-        if: github.event_name != 'pull_request' && steps.version.outputs.version == '2026.12.7'
-        run: uv build --wheel src/memorypoint_embeddings --out-dir model
-      - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request' && steps.version.outputs.version == '2026.12.7'
-        with:
-          name: model
-          path: model/*.whl
           if-no-files-found: error
 
   installed:
@@ -88,7 +79,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: product
           path: dist
@@ -100,33 +91,30 @@ jobs:
     runs-on: ubuntu-latest
     needs: [package, static, installed]
     if: >-
-      github.ref == 'refs/heads/main' && vars.PYPI_PUBLISH == 'true' &&
-      ((github.event_name == 'workflow_dispatch' && needs.package.outputs.version == '2026.12.7') ||
-       (github.event_name == 'push' && needs.package.outputs.version != '2026.12.7' &&
-        startsWith(github.event.head_commit.message, 'Release Memory Point ')))
-    environment: pypi-embeddings
-    permissions:
-      id-token: write
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      vars.PYPI_PUBLISH == 'true' && vars.MPL_RELEASE_BOT != '' &&
+      github.actor == vars.MPL_RELEASE_BOT &&
+      startsWith(github.event.head_commit.message, 'Release Memory Point ')
     steps:
-      - uses: actions/download-artifact@v4
-        if: needs.package.outputs.version == '2026.12.7'
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          name: model
-          path: dist
-      - uses: pypa/gh-action-pypi-publish@release/v1
-        if: needs.package.outputs.version == '2026.12.7'
+          persist-credentials: false
+      - name: Require the exact tree approved for this version
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          test "$(git log -1 --format=%s)" = "Release Memory Point $VERSION"
+          test "$(git log -1 --format=%b)" = "Tree: $(git rev-parse HEAD^{tree})"
       - name: Wait for the required PyPI model
         env:
           VERSION: ${{ needs.package.outputs.model }}
         run: |
           python - <<'PY'
-          import hashlib, json, os, time
-          from pathlib import Path
+          import json, os, time
           from urllib.error import HTTPError
           from urllib.request import urlopen
           version = os.environ["VERSION"]
           name = f"memorypoint_embeddings-{version}-py3-none-any.whl"
-          local = Path("dist") / name
           for retry in range(30):
               try:
                   with urlopen(f"https://pypi.org/pypi/memorypoint-embeddings/{version}/json", timeout=15) as response:
@@ -135,10 +123,8 @@ jobs:
                   if error.code != 404:
                       raise
               else:
-                  files = {f["filename"]: f["digests"]["sha256"] for f in release["urls"] if not f["yanked"]}
+                  files = {f["filename"] for f in release["urls"] if not f["yanked"]}
                   if name in files:
-                      if local.exists() and hashlib.sha256(local.read_bytes()).hexdigest() != files[name]:
-                          raise SystemExit("The published model differs from the build")
                       break
               time.sleep(5)
           else:
@@ -152,11 +138,13 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: product
           path: dist
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+        with:
+          skip-existing: true
 
   release:
     runs-on: ubuntu-latest
@@ -164,7 +152,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: product
           path: dist
@@ -175,7 +163,58 @@ jobs:
         run: |
           cd dist
           sha256sum *.whl *.tar.gz > SHA256SUMS
+          for attempt in {1..30}; do
+            if curl -fsS --max-time 15 "https://pypi.org/pypi/memorypoint/$VERSION/json" -o ../pypi.json; then
+              jq -r '.urls[] | select(.yanked == false) | "\(.digests.sha256)  \(.filename)"' ../pypi.json |
+                sort | diff -u <(sort SHA256SUMS) - && break
+            fi
+            if [[ "$attempt" == 30 ]]; then exit 1; fi
+            sleep 5
+          done
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$VERSION" --jq .sha)" = "$GITHUB_SHA"
+            gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir ../published
+            cmp SHA256SUMS ../published/SHA256SUMS
+            (cd ../published && sha256sum -c SHA256SUMS)
+            exit 0
+          fi
           gh release create "v$VERSION" ./*.whl ./*.tar.gz SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Memory Point $VERSION" \
             --notes "Install with \`uv tool install memorypoint==$VERSION\`. See the [release notes](https://github.com/$GITHUB_REPOSITORY/blob/v$VERSION/CHANGELOG.md)."
+
+  registry:
+    needs: [package, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: server.json
+          sparse-checkout-cone-mode: false
+      - name: Publish the tagged server to the Official MCP Registry
+        env:
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          set -euo pipefail
+          jq -e --arg v "$VERSION" '.name=="io.github.MemoryPointLabs/memorypoint" and .version==$v and .packages[0].version==$v' server.json
+          curl -fsSL --retry 3 -o publisher.tar.gz \
+            https://github.com/modelcontextprotocol/registry/releases/download/v1.8.41/mcp-publisher_linux_amd64.tar.gz
+          echo "19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821  publisher.tar.gz" | sha256sum -c -
+          tar -xzf publisher.tar.gz mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish --skip-existing server.json
+          url="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.MemoryPointLabs%2Fmemorypoint/versions/$VERSION"
+          for attempt in {1..30}; do
+            if curl -fsS --max-time 10 "$url" | jq -e --arg v "$VERSION" '
+              .server.version==$v and .server.name=="io.github.MemoryPointLabs/memorypoint" and
+              .server.packages[0].identifier=="memorypoint" and .server.packages[0].version==$v'; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
